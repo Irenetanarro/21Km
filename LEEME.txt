@@ -1,0 +1,37 @@
+MI MEDIA MARATON - versión para instalar en el iPhone
+=====================================================
+
+OPCIÓN A: GitHub Pages (gratis)
+1. Descomprime este zip en tu ordenador.
+2. Entra en github.com, crea un repositorio nuevo (por ejemplo "media21k").
+   Con el plan gratis de GitHub Pages el repositorio tiene que ser PÚBLICO:
+   cualquiera con el enlace podrá ver tu plan (no tus datos del día a día).
+3. En el repositorio: Add file > Upload files. Arrastra TODOS los archivos
+   (index.html, app.js, extra.js, style.css, sw.js, manifest.webmanifest y las
+   3 imágenes .png). Pulsa Commit changes.
+4. Settings > Pages > "Deploy from a branch" > rama main, carpeta / (root) > Save.
+5. Espera 1-2 minutos. Tu dirección será https://TU-USUARIO.github.io/media21k/
+
+OPCIÓN B: Netlify Drop (gratis, sin repositorio público)
+1. Entra en app.netlify.com/drop.
+2. Arrastra la carpeta descomprimida. Te da un enlace (puedes cambiarle el nombre).
+
+INSTALAR EN EL IPHONE
+1. Abre la dirección en SAFARI (no en otro navegador).
+2. Compartir (cuadrado con flecha) > "Añadir a pantalla de inicio" > Añadir.
+3. Desde ese momento usa SOLO el icono de la pantalla de inicio.
+   Importante: lo que guardes en Safari y lo que guardes en el icono son datos
+   separados. Empieza a registrar cosas una vez instalada.
+
+TUS DATOS
+- Se guardan solo en tu iPhone. Hay una "Copia de seguridad" al final de la
+  pestaña Progreso: copia el texto y pégalo en Notas cada semana o dos.
+- Si cambias de móvil, instala la app en el nuevo y pega la copia en "Restaurar".
+
+ACTUALIZAR LA APP
+- Si cambio algo del plan, te daré archivos nuevos. Súbelos al mismo repositorio
+  (Add file > Upload files, reemplazando los que tengan el mismo nombre).
+  Con conexión, la app carga la versión nueva al abrirla (puede hacer falta
+  cerrarla del todo y abrirla otra vez). Tus datos no se pierden.
+- Los ritmos NO necesitan actualización: se recalculan solos cuando registras
+  un test en Progreso (5 km el 28 de enero, 10 km el 22 de abril y el 15 de julio).
