@@ -2,11 +2,16 @@
 'use strict';
 const D = JSON.parse(document.getElementById('plan-data').textContent);
 const START = '2027-01-01', PLAN1 = '2027-01-04', DIET = '2027-01-14', RACE = '2027-09-19';
+// Hasta el 13 de enero está en Madrid: sin menú, sin compra y sin calorías
+const freeEat = d => d < DIET;
+// Skincare: semana 1 desde el 1 de enero; salicílico desde la semana 3 (lunes y jueves)
+const SKIN1 = '2027-01-01', SAL1 = '2027-01-18';
+const skinWeek = d => Math.floor(diff(SKIN1, d) / 7) + 1;
 const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const MS = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
 const DIAS = ['lunes','martes','miércoles','jueves','viernes','sábado','domingo'];
 const DS = ['lun','mar','mié','jue','vie','sáb','dom'];
-const KIND = { easy: 'Suave', quality: 'Calidad', long: 'Larga', test: 'Test', race: 'Carrera', rest: 'Descanso' };
+const KIND = { easy: 'Suave', quality: 'Calidad', long: 'Larga', test: 'Test', race: 'Carrera', rest: 'Descanso', pil: 'Pilates' };
 
 /* ---------- utilidades ---------- */
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -39,6 +44,38 @@ const CHECK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
 const SESS = D.days.map(r => ({ d: r[0], w: r[1], k: r[2], t: r[3], km: r[4], pz: r[5], n: D.notes[r[6]], opt: /opcional/.test(r[3]) }));
 const SES = new Map(SESS.map(s => [s.d, s]));
 const DELOAD = new Set(D.deload);
+
+// Clases de Alo (todas Bianca Wise, sin material; el material se ha deducido de las miniaturas)
+const PIL = {
+  bw: { t: 'Bodyweight Full-Body Flow', m: 32, l: 'Moderate', p: 'The Reset', x: 'solo esterilla' },
+  wu: { t: 'Day 1: Wake Up & Glow', m: 37, l: 'Intermediate', p: '7-Day Pilates Glow Retreat', x: 'solo esterilla' },
+  fg: { t: 'Day 5: Full Body Glow', m: 34, l: 'Intermediate', p: '7-Day Pilates Glow Retreat', x: 'solo esterilla' },
+  pw: { t: 'Powerhouse', m: 34, l: 'Intermediate', p: 'Pilates Core Burn', x: 'solo esterilla, centrada en el core' },
+  ob: { t: 'Obliques Sweat & Sculpt', m: 36, l: 'Intermediate', p: '', x: 'solo esterilla, oblicuos y cintura' },
+  cc: { t: 'Connect to Center', m: 39, l: 'Intermediate', p: 'Principled Pilates', x: 'solo esterilla, más tranquila' },
+  tf: { t: 'Towel Flow Pilates Sculpt', m: 31, l: 'Intermediate', p: '', x: 'esterilla y una toalla' },
+  bl: { t: 'Day 3: Balance & Lengthen Pilates Flow', m: 50, l: 'Intermediate', p: '7-Day Pilates Glow Retreat', x: 'solo esterilla, equilibrio y glúteos' },
+  sd: { t: 'Studio Style Dynamic Flow', m: 47, l: 'Intermediate', p: '', x: 'solo esterilla' },
+  sf: { t: '45 Studio Strong Flow', m: 44, l: 'Intermediate', p: '', x: 'solo esterilla' }
+};
+const PIL_BASE = ['wu', 'bw', 'fg', 'pw', 'ob', 'tf', 'cc'], PIL_BUILD = ['bl', 'sd', 'sf', 'pw', 'ob', 'wu', 'cc'], PIL_PEAK = ['pw', 'fg', 'ob', 'tf', 'cc', 'bw', 'wu'], PIL_LIGHT = ['bw', 'cc', 'fg', 'tf'], PIL_SUN = ['cc', 'bw', 'wu', 'tf'];
+let PILSEQ = null;
+function pilClass(wd, w) {
+  if (!PILSEQ) {
+    PILSEQ = { t: {}, s: {} };
+    let p1 = '', p2 = '', q1 = '';
+    for (let x = 1; x <= 35; x++) {
+      const P = DELOAD.has(x) ? PIL_LIGHT : x <= 8 ? PIL_BASE : x <= 22 ? PIL_BUILD : PIL_PEAK;
+      let k = P[x % P.length];
+      for (let j = 1; (k === p1 || k === p2) && j <= P.length; j++) k = P[(x + j) % P.length];
+      PILSEQ.t[x] = k; p2 = p1; p1 = k;
+      let u = PIL_SUN[x % PIL_SUN.length];
+      for (let j = 1; (u === k || u === q1) && j <= PIL_SUN.length; j++) u = PIL_SUN[(x + j) % PIL_SUN.length];
+      PILSEQ.s[x] = u; q1 = u;
+    }
+  }
+  return PIL[(wd === 6 ? PILSEQ.s : PILSEQ.t)[Math.min(Math.max(w, 1), 35)]];
+}
 const weekOf = i => i < PLAN1 ? 0 : i > RACE ? 37 : Math.floor(diff(PLAN1, i) / 7) + 1;
 const weekStart = w => w === 0 ? START : add(PLAN1, 7 * (w - 1));
 const weekEnd = w => w === 0 ? '2027-01-03' : add(weekStart(w), 6);
@@ -257,7 +294,7 @@ function dayPlan(d) {
   if (wd === 0 && d >= PLAN1 && weekOf(d) % 2 === 0) it.push({ t: wake + 12, key: 'cintura', kind: 'link', go: 'progreso', cta: 'Registrar cintura', title: 'Mide la cintura', sub: 'Cada dos semanas, a la altura del ombligo', opt: true, auto: S.weights.some(w => w.d === d && w.waist) });
   if (wd === 0 && d >= PLAN1 && dnum(d) <= 7) it.push({ t: wake + 14, key: 'foto', kind: 'chk', title: 'Foto del mes', sub: 'Mismo sitio, misma luz y misma ropa', opt: true });
   if (s) {
-    if (!race && !hasPre && (!hard || early || evening)) it.push({ t: R - 35, key: 'pre', kind: 'chk', title: hard ? 'Tostada con miel y plátano' : 'Algo ligero antes de salir', sub: hard ? 'En series, tempo o tirada larga no salgas en ayunas: 40-60 minutos antes' : 'Un plátano o una tostada pequeña, 30-45 minutos antes', opt: !hard });
+    if (!race && (!hasPre || freeEat(d)) && (!hard || early || evening)) it.push({ t: R - 35, key: 'pre', kind: 'chk', title: hard ? 'Tostada con miel y plátano' : 'Algo ligero antes de salir', sub: hard ? 'En series, tempo o tirada larga no salgas en ayunas: 40-60 minutos antes' : 'Un plátano o una tostada pequeña, 30-45 minutos antes', opt: !hard });
     it.push({ t: R - 15, key: 'warm', kind: 'routine', rid: 'warm', title: 'Calentamiento', sub: rtMin(RT('warm')) + ' min' });
     it.push({ t: R, key: 'run', kind: 'run', title: s.t, sub: (s.k === 'race' ? '21,1' : dec(s.km)) + ' km', opt: s.opt, note: evening ? 'Con tu horario no cabe correr antes del trabajo, así que hoy toca después. Con poca luz: chaleco reflectante o frontal.' : (W && R + dur + 15 > W.s && R < W.e ? 'Esta hora coincide con tu horario de trabajo: cambia la hora de salir o el horario de hoy.' : '') });
     it.push({ t: R + dur + 3, key: 'stretch', kind: 'routine', rid: 'stretch', title: 'Estiramientos', sub: rtMin(RT('stretch')) + ' min' });
@@ -265,14 +302,33 @@ function dayPlan(d) {
   } else {
     it.push({ t: W ? W.e + 60 : 660, key: 'paseo', kind: 'chk', title: 'Paseo de 30-45 minutos', sub: 'A paso cómodo. Es descanso activo', opt: true });
   }
-  M.m.forEach((m, i) => {
+  if (freeEat(d)) it.push({ t: comT, key: 'libre', kind: 'chk', title: 'Comida libre en Madrid', sub: 'Hasta el 13 de enero no hay menú: come con normalidad. Intenta que cada comida lleve proteína (huevo, pescado, carne, legumbres o lácteos) y algo de verdura o fruta, bebe agua y no te saltes comidas. Si mañana hay tirada larga, cena arroz, pasta o patata. El menú y la compra empiezan el 14 de enero.' });
+  else M.m.forEach((m, i) => {
     let title = early && hasPre ? m.n.replace('2 h antes', '1 h antes') : m.n, sub = m.k + ' kcal';
     if (race && i === 0) { title = 'Desayuno de carrera'; sub = 'El que ensayaste, 3 horas antes'; }
     it.push({ t: mt[i], key: 'm' + i, kind: 'meal', i, title, sub, racebf: race && i === 0 });
   });
-  if (!s || hard) it.push({ t: !s ? Math.max(1140, W ? W.e + 60 : 0) : Math.max(R + dur + 150, 1140), key: s ? 'foam' : 'mob', kind: 'routine', rid: s ? 'foam' : 'mob', title: s ? 'Rodillo y pelota' : 'Movilidad', sub: rtMin(RT(s ? 'foam' : 'mob')) + ' min', opt: !!s });
+  const mobT = Math.max(1140, W ? W.e + 60 : 0), pc = !s && (wd === 1 || wd === 6) && d >= PLAN1 && weekOf(d) <= 35 ? pilClass(wd, weekOf(d)) : null, pil = !!pc && mobT + pc.m + 15 <= cenT;
+  if (pil) it.push({ t: mobT, key: 'pilates', kind: 'chk', title: 'Pilates · ' + pc.t + ' · ' + pc.m + ' min', opt: wd === 6, sub: 'En Alo: Browse › Classes, busca «' + pc.t + '» (Bianca Wise, ' + pc.l + (pc.p ? ', del programa ' + pc.p : '') + '). ' + pc.m + ' minutos, ' + pc.x + '. ' + (wd === 6 ? 'Es opcional: ayer hiciste la tirada larga. Si estás cargada, déjalo.' : 'Si hoy notas molestias o vas muy cansada, elige otra de tu filtro (30-60 min, Moderate o Intermediate, sin material) o sáltalo.') });
+  if (!s || hard) it.push({ t: !s ? mobT + (pil ? Math.ceil((pc.m + 5) / 5) * 5 : 0) : Math.max(R + dur + 150, 1140), key: s ? 'foam' : 'mob', kind: 'routine', rid: s ? 'foam' : 'mob', title: s ? 'Rodillo y pelota' : 'Movilidad', sub: rtMin(RT(s ? 'foam' : 'mob')) + ' min', opt: !!s });
   if (tm) it.push({ t: cenT + 45, key: 'ropa', kind: 'chk', title: 'Deja lista la ropa de mañana', sub: `Mañana: ${tm.t} (${tm.k === 'race' ? '21,1' : dec(tm.km)} km). Zapatillas, reloj cargado y ropa a mano`, opt: tm.opt });
-  if (wd === 6 && d < RACE) it.push({ t: cenT - 360, key: 'compra', kind: 'link', go: 'compra', cta: 'Abrir la lista de la compra', title: 'Compra de la semana', sub: 'Revisa la lista y compra para lunes-domingo' });
+  if (wd === 6 && d < RACE && !freeEat(d)) it.push({ t: cenT - 360, key: 'compra', kind: 'link', go: 'compra', cta: 'Abrir la lista de la compra', title: 'Compra de la semana', sub: 'Revisa la lista y compra para lunes-domingo' });
+  if (d >= SKIN1 && d <= RACE && !race) {
+    const sw = skinWeek(d), tAm = Math.min(s ? R + dur + 40 : wake0 + 25, W ? W.s - 40 : 99999);
+    it.push({ t: Math.max(tAm, wake + 15), key: 'skinam', kind: 'chk', title: 'Skincare de mañana', sub: '', steps: ['Limpieza: agua tibia, o Etude SoonJung Whip Cleanser si te levantas con grasa.', '147: solo si notas tirantez, y solo en las zonas secas.', 'Relief Sun SPF50+: dos dedos para cara y cuello. Espera unos minutos.', 'Maquillaje.'] });
+    const sal = d >= SAL1 && (wd === 0 || wd === 3), sal2 = d >= add(SAL1, 14) && (wd === 2 || wd === 4), first = d === SAL1;
+    const st = [];
+    if (sw >= 2) st.push('Beauty of Joseon Radiance Cleansing Balm: masajea con la cara y las manos secas 30 a 60 segundos, añade agua hasta que se vuelva lechoso y aclara.');
+    st.push('Etude Whip Cleanser: 30 segundos, aclara y seca sin frotar.');
+    if (sal || sal2) st.push('Salicílico: capa fina en nariz, frente y barbilla, con la piel bien seca. Evita ojos y labios.');
+    st.push('147: en las zonas secas. Nada en nariz, frente ni barbilla.');
+    const k0 = diff(SKIN1, d), note = k0 === 0 ? 'Semana 1 de skincare: de noche solo el Etude. El bálsamo entra dentro de una semana.' : k0 === 7 ? 'Semana 2: desde hoy usas también el bálsamo. El salicílico entra la semana que viene.' : k0 === 14 ? 'Semana 3: el salicílico empieza el ' + fmtL(SAL1) + ' (lunes y jueves).' : first ? 'Primer día de salicílico. Si ya lo usabas sin problemas, no lo pares. Haz la foto de antes (más abajo).' : sal2 ? 'Opcional: solo si llevas 2 semanas de salicílico sin picor ni descamación. Si has notado algo, sigue con lunes y jueves.' : sal && d === add(SAL1, 14) ? 'Si en estas 2 semanas no ha habido picor ni descamación, desde esta semana puedes subir a lunes, miércoles y viernes (los miércoles y viernes salen como opcionales).' : '';
+    const tN = Math.min(bed - 35, Math.max(bed - 60, cenT + 50));
+    it.push({ t: tN, key: 'skinpm', kind: 'chk', title: 'Skincare de noche' + (sal || sal2 ? ' · con salicílico' : ''), opt: !sal && sal2, sub: '', steps: st, note, tip: sal || sal2 ? 'Si notas picor, escozor o descamación, pausa el salicílico unos días y vuelve a empezar más espaciado.' : '' });
+    if (first) it.push({ t: tN + 5, key: 'skinfoto0', kind: 'chk', title: 'Foto de antes: puntos negros', sub: 'Sin maquillaje, con luz natural o la misma luz siempre, de frente y de cerca (nariz y barbilla). Guárdala en tu álbum de Fotos: la compararás dentro de 6 semanas.' });
+    if (d === add(SAL1, 42)) it.push({ t: tN + 5, key: 'skinfoto1', kind: 'chk', title: 'Foto de después: puntos negros', sub: 'Hazla igual que la de antes (misma luz, mismo ángulo, sin maquillaje) y compárala con la del ' + fmtL(SAL1) + '. Si ves poca mejoría, repite a las 8 semanas antes de cambiar nada.' });
+    if (d === add(SAL1, 56)) it.push({ t: tN + 5, key: 'skinfoto2', kind: 'chk', title: 'Foto a las 8 semanas', opt: true, sub: 'Solo si a las 6 semanas aún no tenías claro el cambio. Misma luz y ángulo que la primera.' });
+  }
   it.push({ t: bed - 45, key: 'close', kind: 'close', title: 'Cierre del día', sub: 'Cómo te has sentido' });
   it.push({ t: bed - 20, key: 'sleepr', kind: 'routine', rid: 'sleep', title: 'Rutina para dormir', sub: rtMin(RT('sleep')) + ' min', opt: true });
   it.push({ t: bed, key: 'bed', kind: 'chk', title: 'A dormir', sub: 'Objetivo: 7-8 horas' });
@@ -326,6 +382,7 @@ function tlBody(x, d) {
       <div><div class="small mute">Molestias</div><div class="seg2 s3">${ch([['no', 'Ninguna'], ['leve', 'Leves'], ['fuerte', 'Fuertes']], L.pain, 'pain')}</div></div>
       ${L.pain === 'fuerte' ? '<div class="alert small">Si el dolor es agudo, dura más de unos días o te cambia la forma de caminar, para y consulta. Mira "Dolor: ¿sigo o paro?" en Rutinas.</div>' : ''}</div>`;
   }
+  if (x.steps) return `${x.note ? `<p class="small mute" style="margin-bottom:6px">${esc(x.note)}</p>` : ''}<ol class="list" style="list-style:decimal;padding-left:20px">${x.steps.map(t => `<li>${esc(t)}</li>`).join('')}</ol>${x.tip ? `<p class="small mute" style="margin-top:6px">${esc(x.tip)}</p>` : ''}`;
   return x.sub ? `<p class="small mute">${esc(x.sub)}</p>` : '';
 }
 function chkBtn(x, d, done) {
@@ -385,13 +442,20 @@ function nextCard(d) {
   if (!n) return '';
   return `<button class="dayrow k-${n.k}" data-act="goto" data-date="${n.d}" style="grid-template-columns:1fr auto"><div><div class="small mute">Siguiente sesión · ${fmtD(n.d)}</div><b>${esc(n.t)}</b></div><span class="num" style="font-size:1.3rem">${n.k === 'race' ? '21,1' : dec(n.km)} km</span></button>`;
 }
+function pilOf(d) {
+  if (SES.get(d)) return null;
+  const wd = dow(d), w = weekOf(d);
+  if ((wd !== 1 && wd !== 6) || d < PLAN1 || w > 35) return null;
+  const x = dayPlan(d).find(i => i.key === 'pilates');
+  return x ? { c: pilClass(wd, w), opt: wd === 6, done: ckGet(d, 'pilates') } : null;
+}
 function weekStrip(d) {
   const m = add(d, -dow(d)), td = todayISO();
   return `<div class="wnav"><button class="wa" data-act="day" data-n="-7" aria-label="Semana anterior">‹</button><div class="wstrip" role="group" aria-label="Días de la semana">${Array.from({ length: 7 }, (_, n) => {
-    const x = add(m, n), s = SES.get(x), off = x < START || x > RACE;
-    const ok = s && S.done[x], miss = s && !ok && x < td && !s.opt;
-    const mark = !s ? '·' : ok ? '✓' : miss ? '–' : '●';
-    return `<button class="wd ${x === d ? 'sel' : ''} ${x === td ? 'tdy' : ''} ${s ? 'k-' + s.k : ''}" ${off ? 'disabled' : `data-act="goto" data-date="${x}"`} aria-label="${fmtL(x)}" ${x === d ? 'aria-current="date"' : ''}><span>${'LMXJVSD'[n]}</span><b class="num">${dnum(x)}</b><i>${off ? '' : mark}</i></button>`;
+    const x = add(m, n), s = SES.get(x), off = x < START || x > RACE, pl = off ? null : pilOf(x);
+    const ok = s ? S.done[x] : pl && pl.done, miss = s && !ok && x < td && !s.opt;
+    const mark = ok ? '✓' : miss ? '–' : '';
+    return `<button class="wd ${x === d ? 'sel' : ''} ${x === td ? 'tdy' : ''} ${s ? 'k-' + s.k : pl ? 'k-pil' : ''} ${ok ? 'dn' : ''}" ${off ? 'disabled' : `data-act="goto" data-date="${x}"`} aria-label="${fmtL(x)}" ${x === d ? 'aria-current="date"' : ''}><span>${'LMXJVSD'[n]}</span><b class="num">${dnum(x)}</b><i>${off ? '' : mark}</i></button>`;
   }).join('')}</div><button class="wa" data-act="day" data-n="7" aria-label="Semana siguiente">›</button></div>`;
 }
 function rowHTML(x, d, nextKey) {
@@ -407,17 +471,17 @@ function viewHoy() {
   else if (td > RACE) banner = `<div class="alert info">La media maratón fue el ${fmtL(RACE)}. Aquí queda todo tu plan.</div>`;
   const di = dietInfo(d), sc = dayScore(d), pl = dayPlan(d), nx = focusOf(pl, d), s = SES.get(d), w = weekOf(d);
   const opts = pl.filter(x => x.opt && x.kind !== 'work' && x.key !== (nx && nx.key)), shown = pl.filter(x => !x.opt || x.kind === 'work' || V.showOpt || (nx && x.key === nx.key));
-  const head = s ? `${KIND[s.k]}${s.opt ? ' (opcional)' : ''} · ${s.t} · ${s.k === 'race' ? '21,1' : dec(s.km)} km` : 'Descanso';
+  const pld = pilOf(d), head = s ? `${KIND[s.k]}${s.opt ? ' (opcional)' : ''} · ${s.t} · ${s.k === 'race' ? '21,1' : dec(s.km)} km` : pld ? `Día de pilates${pld.opt ? ' (opcional)' : ''} · ${pld.c.m} min` : 'Descanso';
   const M = D.menu[dow(d)], T = targets(), eaten = sumMeals(dow(d), S.meals[d] || 0).k;
   const goalK = T && d >= DIET ? Math.round(kcalFor(T, di.pct) / 10) * 10 : M.k;
   return `${banner}
   ${weekStrip(d)}
-  <div class="dayh"><h1>${fmtL(d)}</h1><div class="sub k-${s ? s.k : 'rest'}"><b>${esc(head)}</b></div>
+  <div class="dayh"><h1>${fmtL(d)}</h1><div class="sub k-${s ? s.k : pld ? 'pil' : 'rest'}"><b>${esc(head)}</b></div>
     ${d !== td && td >= START && td <= RACE ? '<button class="lnk" data-act="today">Volver a hoy</button> · ' : ''}<div class="small mute" style="display:inline">${d === td ? 'Hoy' : d < td ? 'Hace ' + diff(d, td) + (diff(d, td) === 1 ? ' día' : ' días') : 'En ' + diff(td, d) + (diff(td, d) === 1 ? ' día' : ' días')} · semana ${w} · ${phaseTr(w).toLowerCase()}${DELOAD.has(w) ? ' fácil' : ''}${di.n ? ' · dieta fase ' + di.n : ''} · amanecer ${fh(sunTimes(d).rise)}, atardecer ${fh(sunTimes(d).set)}</div></div>
   <div class="prog"><div class="bar thin" role="progressbar" aria-valuenow="${Math.round(sc.pct * 100)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${Math.round(sc.pct * 100)}%"></i></div><span class="small mute">${sc.k} de ${sc.n}</span></div>
   <div class="its">${shown.map(x => rowHTML(x, d, nx && nx.key)).join('')}</div>
   ${opts.length ? `<button class="lnk opt" data-act="showopt">${V.showOpt ? 'Ocultar' : 'Mostrar'} opcionales (${opts.length})</button>` : ''}
-  <details class="sec flat" data-key="kc${d}" ${op('kc' + d, 0)}><summary><span>Calorías</span><b class="num">${int(eaten)} / ${int(goalK)}</b></summary>${kcalInner(d)}</details>
+  ${freeEat(d) ? '' : `<details class="sec flat" data-key="kc${d}" ${op('kc' + d, 0)}><summary><span>Calorías</span><b class="num">${int(eaten)} / ${int(goalK)}</b></summary>${kcalInner(d)}</details>`}
   ${quickTiles()}
   ${nextCard(d)}
   <p class="small mute" style="text-align:center">${S.profile.dawn !== false ? 'Sales al amanecer' : 'Horario fijo'}${workOf(d) ? ' · trabajas ' + fh(workOf(d).s) + '-' + fh(workOf(d).e) : ''} · <button class="lnk" data-act="gosettings">Cambiar horarios</button></p>`;
@@ -432,11 +496,11 @@ function viewSemana() {
   const rows = days.map(i => {
     const s = SES.get(i), mask = S.meals[i] || 0, n = D.menu[dow(i)].m.length;
     const dots = Array.from({ length: n }, (_, j) => `<i class="${mask & (1 << j) ? 'on' : ''}"></i>`).join('');
-    const ok = s && S.done[i], miss = s && !ok && i < td && !s.opt;
-    const st = s ? `<span class="state ${ok ? 'ok' : miss ? 'miss' : ''}" aria-label="${ok ? 'hecha' : miss ? 'sin hacer' : 'pendiente'}">${ok ? CHECK : ''}</span>` : '';
-    return `<button class="dayrow k-${s ? s.k : 'rest'} ${s ? '' : 'rest'} ${i === td ? 'today' : ''}" data-act="goto" data-date="${i}">
+    const pl = pilOf(i), ok = s ? S.done[i] : pl && pl.done, miss = s && !ok && i < td && !s.opt;
+    const st = s || pl ? `<span class="state ${ok ? 'ok' : miss ? 'miss' : ''}" aria-label="${ok ? 'hecha' : miss ? 'sin hacer' : 'pendiente'}">${ok ? CHECK : ''}</span>` : '';
+    return `<button class="dayrow k-${s ? s.k : pl ? 'pil' : 'rest'} ${s || pl ? '' : 'rest'} ${i === td ? 'today' : ''}" data-act="goto" data-date="${i}">
       <div class="d">${DS[dow(i)]}<b>${dnum(i)}</b></div>
-      <div><div style="font-weight:700">${s ? esc(s.t) : 'Descanso'}</div><div class="small mute">${s ? KIND[s.k] + (s.opt ? ' · opcional' : '') + ' · ' + (s.k === 'race' ? '21,1' : dec(s.km)) + ' km' : 'Paseo opcional'}</div><div class="dots" title="Comidas marcadas">${dots}</div></div>${st}</button>`;
+      <div><div style="font-weight:700">${s ? esc(s.t) : pl ? 'Pilates' + (pl.opt ? ' suave' : '') : 'Descanso'}</div><div class="small mute">${s ? KIND[s.k] + (s.opt ? ' · opcional' : '') + ' · ' + (s.k === 'race' ? '21,1' : dec(s.km)) + ' km' : pl ? esc(pl.c.t) + ' · ' + pl.c.m + ' min' + (pl.opt ? ' · opcional' : '') : 'Paseo opcional'}</div><div class="dots" title="Comidas marcadas">${dots}</div></div>${st}</button>`;
   }).join('');
   const notes = [];
   if (DELOAD.has(w)) notes.push('Semana fácil: menos kilómetros para asimilar el trabajo anterior.');
@@ -586,7 +650,7 @@ function menuHTML() {
   const pills = D.menu.map((m, i) => `<button class="pill" data-act="dietday" data-i="${i}" aria-pressed="${i === V.dietDay}">${DS[i]}</button>`).join('');
   const meals = M.m.map((m, i) => `<div style="border-top:1px solid var(--line);padding:10px 0"><div class="row between"><b>${esc(m.n)}</b><span class="num mute">${m.k} kcal</span></div><ul class="list">${m.i.map(x => `<li>${esc(x[0])}</li>`).join('')}</ul>${recBtn(V.dietDay, i)}</div>`).join('');
   return `<section class="card stack"><div class="pills" role="group" aria-label="Día del menú">${pills}</div>
-    <div class="row between wrap"><b style="text-transform:capitalize;font-family:var(--f-d);font-size:1.4rem">${DIAS[V.dietDay]}</b><span class="chip k k-${D.ses[M.d]}">${D.ses[M.d] === 'rest' ? 'Descanso' : D.ses[M.d] === 'easy' ? 'Carrera suave' : D.ses[M.d] === 'quality' ? 'Carrera de calidad' : 'Tirada larga'}</span><span class="num"><b>${int(M.k)}</b> kcal</span></div>
+    <div class="row between wrap"><b style="text-transform:capitalize;font-family:var(--f-d);font-size:1.4rem">${DIAS[V.dietDay]}</b><span class="chip k k-${D.ses[M.d] === 'rest' && (V.dietDay === 1 || V.dietDay === 6) ? 'pil' : D.ses[M.d]}">${D.ses[M.d] === 'rest' ? (V.dietDay === 1 ? 'Pilates' : V.dietDay === 6 ? 'Pilates (opcional)' : 'Descanso') : D.ses[M.d] === 'easy' ? 'Carrera suave' : D.ses[M.d] === 'quality' ? 'Carrera de calidad' : 'Tirada larga'}</span><span class="num"><b>${int(M.k)}</b> kcal</span></div>
     <div>${meals}</div>
     <div class="macros"><span>Proteína <b>${M.p} g</b></span><span>Hidratos <b>${M.c} g</b></span><span>Grasa <b>${M.g} g</b></span></div>
     <p class="small mute">El sábado lleva más hidratos por la tirada larga. Bebidas: agua, café o té sin azúcar. Alcohol, lo mínimo y nunca la noche antes de una tirada larga.</p></section>`;
@@ -628,7 +692,8 @@ const EAT = [['menu', 'Menú'], ['rec', 'Recetas'], ['compra', 'Compra'], ['cal'
 function viewComer() {
   const seg = `<div class="segscroll" role="tablist" aria-label="Comer">${EAT.map(e => `<button role="tab" data-act="eat" data-e="${e[0]}" aria-selected="${V.eatTab === e[0]}">${e[1]}</button>`).join('')}</div>`;
   const body = { menu: menuHTML, rec: recetasHTML, compra: shopHTML, cal: calHTML, guia: guiaHTML }[V.eatTab] || menuHTML;
-  return seg + body();
+  const madrid = todayISO() < DIET ? `<div class="alert info small"><b>Hasta el 13 de enero estás en Madrid:</b> no hay menú que seguir. Puedes mirar el menú, las recetas y la compra para ir viéndolos; empiezan el ${fmtL(DIET)}.</div>` : '';
+  return seg + madrid + body();
 }
 
 function weightChart(ws) {
@@ -708,8 +773,8 @@ function viewProgreso() {
 }
 
 const SEMANA = [
-  ['Lunes', 'Carrera suave', 'easy'], ['Martes', 'Descanso y movilidad', 'rest'], ['Miércoles', 'Carrera suave corta', 'easy'],
-  ['Jueves', 'Calidad (series, tempo o ritmo de media)', 'quality'], ['Viernes', 'Descanso y movilidad', 'rest'], ['Sábado', 'Tirada larga', 'long'], ['Domingo', 'Descanso, paseo y compra', 'rest']
+  ['Lunes', 'Carrera suave', 'easy'], ['Martes', 'Pilates (30-50 min) y movilidad', 'pil'], ['Miércoles', 'Carrera suave corta', 'easy'],
+  ['Jueves', 'Calidad (series, tempo o ritmo de media)', 'quality'], ['Viernes', 'Descanso y movilidad', 'rest'], ['Sábado', 'Tirada larga', 'long'], ['Domingo', 'Pilates suave opcional (30-40 min), paseo y compra', 'pil']
 ];
 function viewRutinas() {
   const td = clamp(todayISO(), START, RACE), P = S.profile;
